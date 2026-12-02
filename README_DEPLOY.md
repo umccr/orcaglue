@@ -9,6 +9,7 @@
   * [Dev Deployment](#dev-deployment)
   * [Production Deployment](#production-deployment)
   * [Enable the scheduled trigger](#enable-the-scheduled-trigger)
+    * [The mart's event rule](#the-marts-event-rule)
   * [Failure Notifications](#failure-notifications)
   * [Dry Run](#dry-run)
   * [Verifying a Deployment](#verifying-a-deployment)
@@ -88,17 +89,13 @@ Both `dev` and `prod` live in the same AWS account (`115253169271`) and region
 (`ap-southeast-2`). Isolation is by bucket, workgroup, role name and stack stage only — there is
 no account boundary between them.
 
-> **`spreadsheet-mart-tables` is the exception.** It loads Aurora PostgreSQL `orcanexus-<stage>`
-> rather than Redshift, so it has no `rs-*` keys. Its own keys are in its
-> [README](spreadsheet-mart-tables/README.md#deployment). It runs in the Aurora VPC through a
-> Glue network connection, and logs in with IAM database authentication. The module stack owns
-> its access and network, so `shared-infra` needs no change for it. Its step 2 is the orcahouse
-> DBA script `infra/aurora/dba/04_rw.sql`, run against Aurora as `sadmin`, in place of the
-> Redshift `init.sql` and grants. It has no `init.sql`: the job creates its tables from
-> `job/mart_tables.json` and refreshes them with a blue-green swap. Before its step 4, run
-> `make wheels` in the module directory. It has no schedule: each OrcaVault run that unloads the
-> mart starts it, and its `trigger-enabled` switches that rule, see its
-> [Trigger](spreadsheet-mart-tables/README.md#trigger).
+> **`spreadsheet-mart-tables` is the exception.** It loads Aurora `orcanexus-<stage>`, not
+> Redshift, so it has no `rs-*` keys, and `shared-infra` needs no change for it. Its step 2 is
+> the orcahouse DBA script `infra/aurora/dba/04_rw.sql`, run as `sadmin`, in place of `init.sql`
+> and the grants: the job creates its own tables. Before its step 4, run `make wheels`. The
+> OrcaVault run event starts it, not a schedule, see
+> [The mart's event rule](#the-marts-event-rule). Its keys are in its
+> [README](spreadsheet-mart-tables/README.md#deployment).
 
 ## Deploy Process
 
@@ -250,8 +247,7 @@ Glue cron triggers run in UTC only; the AEST column is the equivalent Sydney/Mel
 | `spreadsheet-library-tracking-metadata` | `cron(25 13 * * ? *)` | 23:25 |
 | `spreadsheet-ica-usage-report` | `cron(40 13 * * ? *)` | 23:40 |
 
-`spreadsheet-mart-tables` isn't scheduled, see its
-[Trigger](spreadsheet-mart-tables/README.md#trigger).
+`spreadsheet-mart-tables` isn't scheduled, see [The mart's event rule](#the-marts-event-rule).
 
 ```
 pulumi config set <project-name>:trigger-enabled true
@@ -272,6 +268,27 @@ otherwise the next `pulumi up` re-arms it.
 > A trigger armed or stopped out of band with the AWS CLI is invisible to `pulumi preview`
 > without a refresh, so Pulumi state is not proof of the live state. Always confirm with
 > `aws glue get-trigger`.
+
+### The mart's event rule
+
+`spreadsheet-mart-tables`'s `trigger-enabled` switches the EventBridge rule
+`orcaglue-<stage>-spreadsheet-mart-tables-start`, see its
+[Trigger](spreadsheet-mart-tables/README.md#trigger). Both stacks commit it as `true`, but a new
+stack deploys with it `false` first: the first `pulumi up` creates the rule before its target,
+and EventBridge drops an event that matches a rule with no target. From the module directory:
+```
+pulumi config set spreadsheet-mart-tables:trigger-enabled false
+pulumi up
+# validate a manual run, as in step 5
+pulumi config set spreadsheet-mart-tables:trigger-enabled true
+pulumi up
+aws events describe-rule --name orcaglue-<stage>-spreadsheet-mart-tables-start --query State
+```
+
+`ENABLED` means live. The workflow's trigger stays `CREATED` either way, so `aws glue get-trigger`
+doesn't tell. To stop the rule without a deployment, run
+`aws events disable-rule --name orcaglue-<stage>-spreadsheet-mart-tables-start`, then persist it
+with `trigger-enabled` `false` and `pulumi up`.
 
 ## Failure Notifications
 

@@ -375,36 +375,29 @@ run_unloaded_pattern = {
     },
 }
 
-start_rule = aws.cloudwatch.EventRule(
-    "start-rule",
-    name=f"{stack_prefix}-{stack_stage}-{job_name}-start",
-    description=f"Starts {job_name} after each OrcaVault {stack_stage} run that unloaded the mart",
-    event_bus_name="default",
-    event_pattern=json.dumps(run_unloaded_pattern),
-    state="ENABLED" if enable_trigger else "DISABLED",
-)
+start_rule_name = f"{stack_prefix}-{stack_stage}-{job_name}-start"
+# The rule's ARN on the default bus, so the role doesn't wait for the rule.
+start_rule_arn = f"arn:{partition}:events:{region}:{account}:rule/{start_rule_name}"
 
 # EventBridge notifies the workflow as this role, which only the rule can assume.
 start_role = aws.iam.Role(
     "start-role",
     name=f"{stack_prefix}-{stack_stage}-{job_name}-start-role",
-    assume_role_policy=start_rule.arn.apply(
-        lambda rule_arn: json.dumps(
-            {
-                "Version": "2012-10-17",
-                "Statement": [
-                    {
-                        "Effect": "Allow",
-                        "Principal": {"Service": "events.amazonaws.com"},
-                        "Action": "sts:AssumeRole",
-                        "Condition": {
-                            "StringEquals": {"aws:SourceAccount": account},
-                            "ArnEquals": {"aws:SourceArn": rule_arn},
-                        },
-                    }
-                ],
-            }
-        )
+    assume_role_policy=json.dumps(
+        {
+            "Version": "2012-10-17",
+            "Statement": [
+                {
+                    "Effect": "Allow",
+                    "Principal": {"Service": "events.amazonaws.com"},
+                    "Action": "sts:AssumeRole",
+                    "Condition": {
+                        "StringEquals": {"aws:SourceAccount": account},
+                        "ArnEquals": {"aws:SourceArn": start_rule_arn},
+                    },
+                }
+            ],
+        }
     ),
 )
 
@@ -429,6 +422,18 @@ start_policy = aws.iam.RolePolicy(
     ),
 )
 
+# Created after everything its target needs, as EventBridge drops an event that matches a rule
+# with no target. See Trigger in the README.
+start_rule = aws.cloudwatch.EventRule(
+    "start-rule",
+    name=start_rule_name,
+    description=f"Starts {job_name} after each OrcaVault {stack_stage} run that unloaded the mart",
+    event_bus_name="default",
+    event_pattern=json.dumps(run_unloaded_pattern),
+    state="ENABLED" if enable_trigger else "DISABLED",
+    opts=pulumi.ResourceOptions(depends_on=[start_policy, glue_trigger]),
+)
+
 aws.cloudwatch.EventTarget(
     "start-target",
     rule=start_rule.name,
@@ -441,8 +446,6 @@ aws.cloudwatch.EventTarget(
         maximum_event_age_in_seconds=3600,
         maximum_retry_attempts=185,
     ),
-    # So no event arrives before the role's policy and the trigger exist.
-    opts=pulumi.ResourceOptions(depends_on=[start_policy, glue_trigger]),
 )
 
 pulumi.export("glue_workflow_name", glue_workflow.name)
