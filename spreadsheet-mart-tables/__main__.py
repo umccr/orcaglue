@@ -327,8 +327,8 @@ pulumi.export("mart_tables", loaded_tables)
 # --- Glue Trigger ---
 
 # The OrcaVault run event starts the job, see Trigger in the README. EventBridge can't start a
-# Glue job, so its rule starts a workflow, whose EVENT trigger runs the job. Keep triggers opt-in
-# so a stage can be validated manually first.
+# Glue job, so its rule starts a workflow, whose EVENT trigger runs the job. The rule is off
+# unless trigger-enabled, so a stage can be validated manually first.
 enable_trigger = trigger_enabled if trigger_enabled is not None else False
 
 glue_workflow = aws.glue.Workflow(
@@ -344,6 +344,8 @@ glue_trigger = aws.glue.Trigger(
     name=pulumi.Output.from_input(glue_job.name).apply(
         lambda name: f"{name}-event-trigger"
     ),
+    # Glue can't start or stop an EVENT trigger, so it has no enabled, and only the rule turns
+    # it on and off.
     type="EVENT",
     workflow_name=glue_workflow.name,
     description=pulumi.Output.from_input(glue_job.name).apply(
@@ -351,7 +353,6 @@ glue_trigger = aws.glue.Trigger(
             f"Runs {name} after each OrcaVault {stack_stage} run that unloaded the mart"
         )
     ),
-    enabled=enable_trigger,
     # A run per event, rather than per batch.
     event_batching_conditions=[
         aws.glue.TriggerEventBatchingConditionArgs(batch_size=1)
@@ -446,5 +447,5 @@ aws.cloudwatch.EventTarget(
 
 pulumi.export("glue_workflow_name", glue_workflow.name)
 pulumi.export("glue_trigger_name", glue_trigger.name)
-pulumi.export("glue_trigger_enabled", enable_trigger)
+pulumi.export("start_rule_state", start_rule.state)
 pulumi.export("start_rule_name", start_rule.name)

@@ -24,7 +24,7 @@ config:
   # prod Redshift mart had all 10, with the same columns as dev's. See Mart DDL in the README.
   # Granted SELECT on each new mart table at every swap. Hand-made grants go with the old table.
   spreadsheet-mart-tables:mart-readers: dbuser_ro
-  # See Trigger in the README. Leave false until the OrcaVault unload has succeeded in prod.
-  spreadsheet-mart-tables:trigger-enabled: "false"
+  # Each prod OrcaVault run that unloads the mart starts the job. See Trigger in the README.
+  spreadsheet-mart-tables:trigger-enabled: "true"
 secretsprovider: awskms://alias/pulumi-state-key # pragma: allowlist secret
 encryptedkey: AQICAHjiIoInMawFdg3zsGPUuqK2Y2wKhSCcloZUamCbvHLzOQENeqwurM3nTYaBuNiLYuCxAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMrZA0CD/apFJt4WDpAgEQgDv1EQXZo9zVxz8k8yW8EpHhOVNNI/9nkDJjBoUAD5m3KpgPllGccjanGC4UbBl5vSWEe05A9w+7aZ5ejA== # pragma: allowlist secret

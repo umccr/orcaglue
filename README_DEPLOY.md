@@ -96,7 +96,9 @@ no account boundary between them.
 > DBA script `infra/aurora/dba/04_rw.sql`, run against Aurora as `sadmin`, in place of the
 > Redshift `init.sql` and grants. It has no `init.sql`: the job creates its tables from
 > `job/mart_tables.json` and refreshes them with a blue-green swap. Before its step 4, run
-> `make wheels` in the module directory.
+> `make wheels` in the module directory. It has no schedule: each OrcaVault run that unloads the
+> mart starts it, and its `trigger-enabled` switches that rule, see its
+> [Trigger](spreadsheet-mart-tables/README.md#trigger).
 
 ## Deploy Process
 
@@ -247,7 +249,9 @@ Glue cron triggers run in UTC only; the AEST column is the equivalent Sydney/Mel
 | `spreadsheet-google-lims` | `cron(10 13 * * ? *)` | 23:10 |
 | `spreadsheet-library-tracking-metadata` | `cron(25 13 * * ? *)` | 23:25 |
 | `spreadsheet-ica-usage-report` | `cron(40 13 * * ? *)` | 23:40 |
-| `spreadsheet-mart-tables` | `cron(0 18 * * ? *)` (placeholder, set after the Redshift UNLOAD) | 04:00 |
+
+`spreadsheet-mart-tables` isn't scheduled, see its
+[Trigger](spreadsheet-mart-tables/README.md#trigger).
 
 ```
 pulumi config set <project-name>:trigger-enabled true

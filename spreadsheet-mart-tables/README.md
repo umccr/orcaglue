@@ -9,8 +9,8 @@
     - [Blue-Green Swap](#blue-green-swap)
     - [Known Limitations](#known-limitations)
   - [Deployment](#deployment)
-    - [Network and Login](#network-and-login)
     - [Trigger](#trigger)
+    - [Network and Login](#network-and-login)
   - [Aurora Setup](#aurora-setup)
     - [Ownership](#ownership)
     - [Mart DDL](#mart-ddl)
@@ -220,7 +220,7 @@ Module-specific config, in [Pulumi.dev.yaml](Pulumi.dev.yaml):
 | `glue-subnet` | `UomPrimaryPrivateSubnetA` | The `Name` tag of the private subnet for the Glue connection, in the Aurora writer's AZ |
 | `mart-tables` | Not set | Optional. The tables to load, each in `job/mart_tables.json`. Without it, the job loads every table in that file. Neither stack sets it; see [Mart DDL](#mart-ddl) |
 | `mart-readers` | `dbuser_ro` | The roles granted `SELECT` on each new table |
-| `trigger-enabled` | `"false"` | Turns on the [Trigger](#trigger), once the stage's unload has succeeded |
+| `trigger-enabled` | `"true"` | Turns on the [Trigger](#trigger)'s rule. Without it, the job runs only by hand |
 
 Deploy the `prod` stack only once Aurora `orcanexus-prod` exists and `04_rw.sql` has run on it.
 Before its first deploy, check that `glue-subnet` is in the Aurora writer's AZ. Before its first
@@ -247,10 +247,14 @@ runs the job. The rule matches:
 ```
 
 - **One run at a time.** A run started by hand while a triggered one is going, such as just after
-  the 03:00 Melbourne time OrcaVault run, fails with `ConcurrentRunsExceededException`.
+  the 03:00 Melbourne time OrcaVault run, fails with `ConcurrentRunsExceededException`. An event
+  that arrives during a run starts none, and
+  [isn't retried](https://docs.aws.amazon.com/glue/latest/dg/workflows_overview.html), so start
+  the job by hand after it.
 - **A table that isn't in the DDL file** is unloaded but not loaded, and is listed in the
   summary's `unlisted_tables`. See [Mart DDL](#mart-ddl).
-- **`trigger-enabled`** switches both the rule and the trigger.
+- **`trigger-enabled`** switches the rule. Glue can't start or stop an `EVENT` trigger, so it
+  stays `CREATED`, and runs the job whenever the rule notifies the workflow.
 
 ### Network and Login
 
