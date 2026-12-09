@@ -2,6 +2,31 @@
   "about": "The Aurora mart tables, which the spreadsheet-mart-tables job creates at every run. The columns are generated from the Redshift mart by `make ddl`; don't edit them. The indexes are edited by hand, as lists of column names, and `make ddl` keeps them.",
   "source": "Redshift workgroup orcahouse-dev, database orcavault, region ap-southeast-2",
   "tables": {
+    "accreditation_lims": {
+      "columns": [
+        ["label", "varchar(255)"],
+        ["sequencing_run_id", "varchar(255)"],
+        ["sequencing_run_date", "date"],
+        ["library_id", "varchar(255)"],
+        ["alias_library_id", "varchar(255)"],
+        ["internal_subject_id", "varchar(255)"],
+        ["external_subject_id", "varchar(255)"],
+        ["sample_id", "varchar(255)"],
+        ["external_sample_id", "varchar(255)"],
+        ["experiment_id", "varchar(255)"],
+        ["project_id", "varchar(255)"],
+        ["owner_id", "varchar(255)"],
+        ["workflow", "varchar(255)"],
+        ["phenotype", "varchar(255)"],
+        ["type", "varchar(255)"],
+        ["assay", "varchar(255)"],
+        ["quality", "varchar(255)"],
+        ["source", "varchar(255)"],
+        ["truseq_index", "varchar(255)"],
+        ["load_datetime", "timestamptz"]
+      ],
+      "indexes": []
+    },
     "bam": {
       "columns": [
         ["portal_run_id", "char(16)"],
@@ -62,6 +87,30 @@
         ["metadata_manager", "smallint"],
         ["workflow_manager", "smallint"],
         ["sequence_run_manager", "smallint"]
+      ],
+      "indexes": []
+    },
+    "external_lims": {
+      "columns": [
+        ["sequencing_run_id", "varchar(255)"],
+        ["sequencing_run_date", "date"],
+        ["library_id", "varchar(255)"],
+        ["alias_library_id", "varchar(255)"],
+        ["internal_subject_id", "varchar(255)"],
+        ["external_subject_id", "varchar(255)"],
+        ["sample_id", "varchar(255)"],
+        ["external_sample_id", "varchar(255)"],
+        ["experiment_id", "varchar(255)"],
+        ["project_id", "varchar(255)"],
+        ["owner_id", "varchar(255)"],
+        ["workflow", "varchar(255)"],
+        ["phenotype", "varchar(255)"],
+        ["type", "varchar(255)"],
+        ["assay", "varchar(255)"],
+        ["quality", "varchar(255)"],
+        ["source", "varchar(255)"],
+        ["truseq_index", "varchar(255)"],
+        ["load_datetime", "timestamptz"]
       ],
       "indexes": []
     },
