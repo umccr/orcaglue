@@ -222,7 +222,8 @@ reaches Aurora at the first run after `pulumi up`.
   `<table>_<columns>_idx`. Add them for the OrcaNexus API's filters and sort orders.
 
 Both stacks load every table in the file. On 2026-11-05, the prod Redshift `mart` had the same
-10 tables and columns as dev's. To hold a table back from a stage, list the others in its
+10 tables and columns as dev's. `accreditation_lims` and `external_lims` were added on
+2026-12-09, from umccr/orcavault#56. To hold a table back from a stage, list the others in its
 `mart-tables`. If prod's columns ever differ, `HEADER MATCH` fails that table, and it keeps its
 rows.
 
